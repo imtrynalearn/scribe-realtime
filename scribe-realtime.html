@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Scribe Realtime — Japanese Reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f5efe4;
+    --paper-soft: #ede5d6;
+    --ink: #1a1612;
+    --ink-soft: #4a4138;
+    --muted: #8a7f73;
+    --muted-light: #b5ab9d;
+    --accent: #a83232;
+    --accent-soft: #c45050;
+    --rule: #d9cfbe;
+    --shadow: 0 1px 2px rgba(26, 22, 18, 0.04), 0 8px 24px rgba(26, 22, 18, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "EB Garamond", "Yu Mincho", "Hiragino Mincho ProN", serif;
+    font-size: 18px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 56px 32px 120px;
+  }
+
+  header.title {
+    text-align: center;
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  header.title h1 {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 32px;
+    letter-spacing: 0.02em;
+    margin: 0 0 6px;
+  }
+
+  header.title .sub {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+
+  .setup {
+    background: var(--paper-soft);
+    border: 1px solid var(--rule);
+    padding: 32px 28px;
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+
+  .setup h2 {
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 500;
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+
+  .setup p {
+    color: var(--ink-soft);
+    font-size: 15px;
+    margin: 0 0 20px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .field label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-family: "Cormorant Garamond", serif;
+    font-weight: 600;
+  }
+
+  input[type="text"], input[type="password"], select {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 16px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  .btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 11px 22px;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: var(--ink-soft); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn.accent { background: var(--accent); }
+  .btn.accent:hover { background: var(--accent-soft); }
+
+  .btn.ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid var(--rule);
+  }
+  .btn.ghost:hover {
+    background: var(--paper-soft);
+    color: var(--ink);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    background: var(--paper-soft);
+    border: 1px solid var(--rule);
+    margin-bottom: 28px;
+    box-shadow: var(--shadow);
+  }
+
+  .controls .left { display: flex; align-items: center; gap: 14px; flex: 1; }
+  .controls .right { display: flex; gap: 8px; }
+
+  .rec-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted-light);
+    flex-shrink: 0;
+  }
+  .rec-dot.live {
+    background: var(--accent);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .rec-dot.connecting {
+    background: var(--muted);
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  .status-text {
+    font-family: "Cormorant Garamond", serif;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .timer {
+    font-family: "Cormorant Garamond", serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 18px;
+    color: var(--ink-soft);
+    margin-left: auto;
+    margin-right: 14px;
+  }
+
+  .transcript {
+    background: transparent;
+    padding: 8px 4px 80px;
+    min-height: 320px;
+    font-size: 19px;
+    line-height: 2.0;
+  }
+
+  .transcript p {
+    margin: 0 0 1.4em;
+    color: var(--ink);
+  }
+
+  .interim {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .interim::after {
+    content: "▋";
+    margin-left: 2px;
+    animation: blink 1s steps(2) infinite;
+    opacity: 0.6;
+  }
+
+  @keyframes blink {
+    0%, 50% { opacity: 0.6; }
+    50.01%, 100% { opacity: 0; }
+  }
+
+  .empty-hint {
+    color: var(--muted-light);
+    font-style: italic;
+    text-align: center;
+    padding: 60px 0;
+    font-family: "EB Garamond", serif;
+  }
+
+  .hidden { display: none !important; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 12px 20px;
+    font-size: 14px;
+    box-shadow: var(--shadow);
+    z-index: 100;
+    max-width: 480px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .toast.show { opacity: 1; }
+  .toast.error { background: var(--accent); }
+
+  .footer-note {
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <header class="title">
+    <h1>Scribe Realtime</h1>
+    <div class="sub">— a quiet reading room for live Japanese —</div>
+  </header>
+
+  <section id="setup" class="setup">
+    <h2>Begin a session</h2>
+    <p>Your ElevenLabs API key is held only in this tab's memory and used to fetch a single-use token for each session. Closing the tab forgets it.</p>
+
+    <div class="field">
+      <label for="apikey">ElevenLabs API key</label>
+      <input type="password" id="apikey" placeholder="sk_…" autocomplete="off" />
+    </div>
+
+    <div class="field">
+      <label for="lang">Language</label>
+      <select id="lang">
+        <option value="ja" selected>Japanese (ja)</option>
+        <option value="en">English (en)</option>
+        <option value="auto">Auto-detect</option>
+      </select>
+    </div>
+
+    <div style="margin-top: 20px; display: flex; gap: 10px;">
+      <button class="btn" id="setupContinue">Continue</button>
+    </div>
+  </section>
+
+  <section id="controls" class="controls hidden">
+    <div class="left">
+      <div class="rec-dot" id="recDot"></div>
+      <span class="status-text" id="statusText">Idle</span>
+    </div>
+    <div class="timer" id="timer">00:00:00</div>
+    <div class="right">
+      <button class="btn accent" id="startBtn">Start</button>
+      <button class="btn ghost hidden" id="stopBtn">Stop</button>
+      <button class="btn ghost" id="copyBtn">Copy</button>
+      <button class="btn ghost" id="downloadBtn">Save</button>
+      <button class="btn ghost" id="clearBtn">Clear</button>
+      <button class="btn ghost" id="forgetBtn">Forget key</button>
+    </div>
+  </section>
+
+  <section id="transcript" class="transcript hidden" lang="ja">
+    <div class="empty-hint" id="emptyHint">Press Start, speak, and the transcript will gather here.<br/>Hover any word with Migaku enabled.</div>
+    <div id="finals"></div>
+    <p class="interim hidden" id="interim"></p>
+  </section>
+
+  <div class="footer-note">
+    Sessions are unlimited in length. Tokens refresh on each reconnect. Mind your API minutes.
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   ElevenLabs Scribe v2 Realtime — verified against docs
+   https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
+   https://elevenlabs.io/docs/api-reference/tokens/create
+
+   Auth flow for browser clients:
+   1. POST https://api.elevenlabs.io/v1/single-use-token/realtime_scribe
+      with header xi-api-key: <your key>
+      → { "token": "sutkn_..." }   (15 min, one-time-use)
+   2. Connect WebSocket:
+      wss://api.elevenlabs.io/v1/speech-to-text/realtime
+        ?model_id=scribe_v2_realtime
+        &token=<sutkn_...>
+        &language_code=ja
+        &commit_strategy=vad
+
+   Audio framing: each chunk is JSON
+      { "message_type": "input_audio_chunk",
+        "audio_base_64": "<base64 PCM16 LE @ 16kHz mono>",
+        "sample_rate": 16000 }
+
+   Server messages:
+      session_started, partial_transcript, committed_transcript,
+      committed_transcript_with_timestamps, scribe_*_error
+   ============================================================ */
+
+const API_BASE = 'https://api.elevenlabs.io';
+const WS_BASE = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
+const SAMPLE_RATE = 16000;
+const MODEL_ID = 'scribe_v2_realtime';
+
+const state = {
+  apiKey: null,
+  language: 'ja',
+  ws: null,
+  audioCtx: null,
+  mediaStream: null,
+  scriptNode: null,
+  workletNode: null,
+  silentGain: null,
+  source: null,
+  isRecording: false,
+  shouldRecord: false,
+  reconnectAttempts: 0,
+  sessionStartTs: null,
+  timerInterval: null,
+  audioBuffer: [],
+  wakeLock: null,
+};
+
+const WORKLET_CODE = `
+class PCM16Downsampler extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.targetRate = options.processorOptions.targetRate;
+    this.ratio = sampleRate / this.targetRate;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || !input[0]) return true;
+    const ch = input[0];
+    const outLen = Math.floor(ch.length / this.ratio);
+    if (outLen === 0) return true;
+    const out = new Int16Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const s = Math.max(-1, Math.min(1, ch[Math.floor(i * this.ratio)]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    this.port.postMessage(out.buffer, [out.buffer]);
+    return true;
+  }
+}
+registerProcessor('pcm16-downsampler', PCM16Downsampler);
+`;
+
+const $ = id => document.getElementById(id);
+const setupSection = $('setup');
+const controlsSection = $('controls');
+const transcriptSection = $('transcript');
+const emptyHint = $('emptyHint');
+const finalsEl = $('finals');
+const interimEl = $('interim');
+const recDot = $('recDot');
+const statusText = $('statusText');
+const timerEl = $('timer');
+const startBtn = $('startBtn');
+const stopBtn = $('stopBtn');
+const copyBtn = $('copyBtn');
+const downloadBtn = $('downloadBtn');
+const clearBtn = $('clearBtn');
+const forgetBtn = $('forgetBtn');
+const toastEl = $('toast');
+
+function setStatus(text, mode = 'idle') {
+  statusText.textContent = text;
+  recDot.className = 'rec-dot' + (mode === 'live' ? ' live' : mode === 'connecting' ? ' connecting' : '');
+}
+
+function showToast(msg, isError = false, duration = 4000) {
+  toastEl.textContent = msg;
+  toastEl.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => toastEl.classList.remove('show'), duration);
+}
+
+// --- Setup screen ---
+$('setupContinue').addEventListener('click', () => {
+  const key = $('apikey').value.trim();
+  if (!key) { showToast('Please enter your API key.', true); return; }
+  state.apiKey = key;
+  state.language = $('lang').value;
+  sessionStorage.setItem('scribe_lang', state.language);
+  setupSection.classList.add('hidden');
+  controlsSection.classList.remove('hidden');
+  transcriptSection.classList.remove('hidden');
+  setStatus('Idle');
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  const savedLang = sessionStorage.getItem('scribe_lang');
+  if (savedLang) $('lang').value = savedLang;
+});
+
+// --- Token fetch ---
+async function getSingleUseToken(apiKey) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/v1/single-use-token/realtime_scribe`, {
+      method: 'POST',
+      headers: { 'xi-api-key': apiKey },
+    });
+  } catch (e) {
+    // Most likely a CORS failure when running from file://
+    throw new Error(
+      'Could not reach ElevenLabs (likely a CORS block from file://). ' +
+      'Open Terminal, cd to this file\'s folder, run:  python3 -m http.server 8765  ' +
+      'then open http://localhost:8765/scribe-realtime.html'
+    );
+  }
+  if (!response.ok) {
+    const txt = await response.text().catch(() => '');
+    throw new Error(`Token request failed (${response.status}): ${txt || response.statusText}`);
+  }
+  const data = await response.json();
+  if (!data.token) throw new Error('Token endpoint returned no token field.');
+  return data.token;
+}
+
+// --- Audio capture & PCM16 conversion ---
+async function startAudioCapture() {
+  state.mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    }
+  });
+
+  state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // iOS Safari starts the context suspended; resume must happen inside the user gesture chain.
+  if (state.audioCtx.state === 'suspended') {
+    try { await state.audioCtx.resume(); } catch {}
+  }
+  state.source = state.audioCtx.createMediaStreamSource(state.mediaStream);
+
+  const useWorklet = !!state.audioCtx.audioWorklet;
+  if (useWorklet) {
+    const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    try {
+      await state.audioCtx.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    state.workletNode = new AudioWorkletNode(state.audioCtx, 'pcm16-downsampler', {
+      processorOptions: { targetRate: SAMPLE_RATE },
+    });
+    state.workletNode.port.onmessage = (e) => {
+      if (!state.isRecording) return;
+      sendAudioChunk(new Int16Array(e.data));
+    };
+    state.silentGain = state.audioCtx.createGain();
+    state.silentGain.gain.value = 0;
+    state.source.connect(state.workletNode);
+    state.workletNode.connect(state.silentGain);
+    state.silentGain.connect(state.audioCtx.destination);
+  } else {
+    const inputRate = state.audioCtx.sampleRate;
+    const ratio = inputRate / SAMPLE_RATE;
+    const bufferSize = 4096;
+    state.scriptNode = state.audioCtx.createScriptProcessor(bufferSize, 1, 1);
+    state.scriptNode.onaudioprocess = (e) => {
+      if (!state.isRecording) return;
+      const input = e.inputBuffer.getChannelData(0);
+      const pcm16 = downsampleAndConvert(input, ratio);
+      sendAudioChunk(pcm16);
+    };
+    state.source.connect(state.scriptNode);
+    state.scriptNode.connect(state.audioCtx.destination);
+  }
+}
+
+function downsampleAndConvert(float32, ratio) {
+  const outLen = Math.floor(float32.length / ratio);
+  const out = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const sample = float32[Math.floor(i * ratio)];
+    const s = Math.max(-1, Math.min(1, sample));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return out;
+}
+
+function stopAudioCapture() {
+  if (state.workletNode) { try { state.workletNode.port.close(); } catch {} state.workletNode.disconnect(); state.workletNode = null; }
+  if (state.silentGain) { state.silentGain.disconnect(); state.silentGain = null; }
+  if (state.scriptNode) { state.scriptNode.disconnect(); state.scriptNode = null; }
+  if (state.source) { state.source.disconnect(); state.source = null; }
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach(t => t.stop());
+    state.mediaStream = null;
+  }
+  if (state.audioCtx) { state.audioCtx.close(); state.audioCtx = null; }
+}
+
+// --- Screen wake lock (best-effort; not supported in every iOS WebView) ---
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    state.wakeLock = await navigator.wakeLock.request('screen');
+    state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+  } catch (e) {
+    console.warn('Wake lock unavailable:', e?.message || e);
+  }
+}
+async function releaseWakeLock() {
+  if (state.wakeLock) {
+    try { await state.wakeLock.release(); } catch {}
+    state.wakeLock = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.shouldRecord && !state.wakeLock) {
+    requestWakeLock();
+  }
+});
+
+// --- Base64 encoding (chunked to avoid stack overflow) ---
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+// --- WebSocket connection ---
+async function connectWebSocket() {
+  setStatus('Authenticating…', 'connecting');
+  let token;
+  try {
+    token = await getSingleUseToken(state.apiKey);
+  } catch (e) {
+    showToast(e.message, true, 12000);
+    setStatus('Auth failed');
+    state.shouldRecord = false;
+    stopBtn.classList.add('hidden');
+    startBtn.classList.remove('hidden');
+    return;
+  }
+
+  const params = new URLSearchParams({
+    model_id: MODEL_ID,
+    token: token,
+    commit_strategy: 'vad',
+  });
+  if (state.language && state.language !== 'auto') {
+    params.set('language_code', state.language);
+  } else {
+    params.set('include_language_detection', 'true');
+  }
+
+  const url = `${WS_BASE}?${params.toString()}`;
+  setStatus('Connecting…', 'connecting');
+  state.ws = new WebSocket(url);
+
+  state.ws.onopen = () => {
+    state.reconnectAttempts = 0;
+    setStatus('Live', 'live');
+    state.isRecording = true;
+
+    while (state.audioBuffer.length) {
+      const chunk = state.audioBuffer.shift();
+      sendAudioChunkRaw(chunk);
+    }
+  };
+
+  state.ws.onmessage = (event) => {
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
+    handleServerMessage(data);
+  };
+
+  state.ws.onerror = (err) => {
+    console.error('WS error', err);
+  };
+
+  state.ws.onclose = (event) => {
+    state.isRecording = false;
+    state.ws = null;
+    if (!state.shouldRecord) {
+      setStatus('Idle');
+      return;
+    }
+    state.reconnectAttempts++;
+    const delay = Math.min(8000, 500 * Math.pow(1.6, state.reconnectAttempts));
+    setStatus(`Reconnecting in ${(delay/1000).toFixed(1)}s…`, 'connecting');
+    if (state.reconnectAttempts > 8) {
+      showToast('Connection failed repeatedly. Check API key and quota.', true, 8000);
+      stopRecording();
+      return;
+    }
+    setTimeout(() => { if (state.shouldRecord) connectWebSocket(); }, delay);
+  };
+}
+
+function sendAudioChunk(pcm16) {
+  if (state.ws?.readyState === WebSocket.OPEN) {
+    sendAudioChunkRaw(pcm16);
+  } else {
+    if (state.audioBuffer.length < 200) state.audioBuffer.push(pcm16);
+  }
+}
+
+function sendAudioChunkRaw(pcm16) {
+  const bytes = new Uint8Array(pcm16.buffer);
+  const b64 = bytesToBase64(bytes);
+  const msg = {
+    message_type: 'input_audio_chunk',
+    audio_base_64: b64,
+    sample_rate: SAMPLE_RATE,
+  };
+  try { state.ws.send(JSON.stringify(msg)); } catch (e) { console.warn('send failed', e); }
+}
+
+// --- Server message dispatcher ---
+function handleServerMessage(msg) {
+  const type = msg.message_type;
+  switch (type) {
+    case 'session_started':
+      console.log('Session started:', msg.session_id);
+      break;
+
+    case 'partial_transcript':
+      if (msg.text) {
+        interimEl.textContent = msg.text;
+        interimEl.classList.remove('hidden');
+        if (emptyHint) emptyHint.style.display = 'none';
+      }
+      break;
+
+    case 'committed_transcript':
+    case 'committed_transcript_with_timestamps':
+      if (msg.text && msg.text.trim()) {
+        appendFinal(msg.text);
+      }
+      interimEl.textContent = '';
+      interimEl.classList.add('hidden');
+      break;
+
+    default:
+      if (type && type.includes('error')) {
+        const errMsg = msg.message || msg.error || msg.detail || type;
+        showToast(`Server: ${errMsg}`, true, 6000);
+        console.warn('Server error message:', msg);
+        if (type === 'scribe_auth_error' || type === 'scribe_unaccepted_terms_error') {
+          state.reconnectAttempts = 99;
+        }
+      } else {
+        console.log('Unhandled msg:', msg);
+      }
+  }
+}
+
+function appendFinal(text) {
+  if (!text.trim()) return;
+  if (emptyHint) emptyHint.style.display = 'none';
+
+  let last = finalsEl.lastElementChild;
+  const now = Date.now();
+  if (last && (now - parseInt(last.dataset.ts || '0', 10) < 30_000) && last.textContent.length < 600) {
+    last.textContent += text + ' ';
+    last.dataset.ts = String(now);
+  } else {
+    const p = document.createElement('p');
+    p.textContent = text + ' ';
+    p.dataset.ts = String(now);
+    finalsEl.appendChild(p);
+  }
+
+  const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 200;
+  if (nearBottom) window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+// --- Lifecycle ---
+async function startRecording() {
+  try {
+    state.shouldRecord = true;
+    state.sessionStartTs = state.sessionStartTs || Date.now();
+    startBtn.classList.add('hidden');
+    stopBtn.classList.remove('hidden');
+    await startAudioCapture();
+    await connectWebSocket();
+    startTimer();
+    requestWakeLock();
+  } catch (e) {
+    console.error(e);
+    showToast(`Could not start: ${e.message || e}`, true, 8000);
+    stopRecording();
+  }
+}
+
+function stopRecording() {
+  state.shouldRecord = false;
+  state.isRecording = false;
+  if (state.ws) {
+    try { state.ws.close(); } catch {}
+    state.ws = null;
+  }
+  stopAudioCapture();
+  releaseWakeLock();
+  stopBtn.classList.add('hidden');
+  startBtn.classList.remove('hidden');
+  setStatus('Idle');
+  if (interimEl.textContent.trim()) {
+    appendFinal(interimEl.textContent);
+    interimEl.textContent = '';
+    interimEl.classList.add('hidden');
+  }
+}
+
+// --- Transcript export ---
+function getTranscriptText() {
+  return Array.from(finalsEl.children)
+    .map(p => p.textContent.trim())
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+copyBtn.addEventListener('click', async () => {
+  const text = getTranscriptText();
+  if (!text) { showToast('Nothing to copy yet.'); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Transcript copied.');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+    showToast(ok ? 'Transcript copied.' : 'Copy failed — long-press to select instead.', !ok);
+  }
+});
+
+downloadBtn.addEventListener('click', () => {
+  const text = getTranscriptText();
+  if (!text) { showToast('Nothing to save yet.'); return; }
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const fname = `scribe-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function startTimer() {
+  if (state.timerInterval) return;
+  state.timerInterval = setInterval(() => {
+    if (!state.sessionStartTs) return;
+    const elapsed = Math.floor((Date.now() - state.sessionStartTs) / 1000);
+    const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+    const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+    const s = String(elapsed % 60).padStart(2, '0');
+    timerEl.textContent = `${h}:${m}:${s}`;
+  }, 500);
+}
+
+startBtn.addEventListener('click', startRecording);
+stopBtn.addEventListener('click', stopRecording);
+
+clearBtn.addEventListener('click', () => {
+  if (!finalsEl.children.length && !interimEl.textContent) return;
+  if (!confirm('Clear the entire transcript? This cannot be undone.')) return;
+  finalsEl.innerHTML = '';
+  interimEl.textContent = '';
+  interimEl.classList.add('hidden');
+  if (emptyHint) emptyHint.style.display = '';
+  state.sessionStartTs = null;
+  timerEl.textContent = '00:00:00';
+});
+
+forgetBtn.addEventListener('click', () => {
+  if (state.shouldRecord) stopRecording();
+  state.apiKey = null;
+  $('apikey').value = '';
+  setupSection.classList.remove('hidden');
+  controlsSection.classList.add('hidden');
+  transcriptSection.classList.add('hidden');
+  showToast('API key forgotten.');
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (state.shouldRecord || finalsEl.children.length > 0) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+</script>
+</body>
+</html>
